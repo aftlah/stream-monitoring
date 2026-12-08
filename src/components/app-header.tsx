@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Signal } from "lucide-react";
 
 import { HeaderClock } from "@/components/header-clock";
 
@@ -47,12 +46,23 @@ export function AppHeader() {
         </Link>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="hidden items-center gap-2 rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-[11px] text-muted-foreground md:flex">
-            <Signal className="h-3.5 w-3.5 text-primary" aria-hidden />
-            <span>Live discovery</span>
-            <span className="text-border">·</span>
-            <span>Command center</span>
-          </div>
+          <nav
+            aria-label="Navigasi utama"
+            className="hidden items-center gap-6 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground md:flex"
+          >
+            <a
+              href="#live"
+              className="transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Live
+            </a>
+            <a
+              href="#roster"
+              className="transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Roster
+            </a>
+          </nav>
           <div className="hidden h-5 w-px bg-border sm:block" aria-hidden />
           <div className="rounded-md border border-border/60 bg-card/40 px-2.5 py-1">
             <HeaderClock />

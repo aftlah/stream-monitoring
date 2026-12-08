@@ -33,6 +33,35 @@ export function getSupabaseAdmin(): SupabaseClient {
   return client;
 }
 
+function getAnonConfig() {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_ANON_KEY?.trim();
+  if (!url || !key) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variable.");
+  }
+  return { url, key };
+}
+
+/** Anon client used for Supabase Auth calls (sign in, refresh, verify token). */
+export function createAuthClient(): SupabaseClient {
+  const { url, key } = getAnonConfig();
+  return createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
+/**
+ * Client that acts as the signed-in user, so Postgres RLS (monitor_is_admin()) decides
+ * what it may write. Always uses the anon key, never the service role key.
+ */
+export function createUserClient(accessToken: string): SupabaseClient {
+  const { url, key } = getAnonConfig();
+  return createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+  });
+}
+
 export async function getAllLiveState(): Promise<LiveStateRow[]> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from("live_state").select("*");

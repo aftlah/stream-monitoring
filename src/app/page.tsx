@@ -2,6 +2,8 @@ import { AppHeader } from "@/components/app-header";
 import { AppFooter } from "@/components/app-footer";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { EmptyState } from "@/components/empty-state";
+import { LiveHero } from "@/components/live-hero";
+import { NameTicker } from "@/components/name-ticker";
 import { getMonitoredStreamers } from "@/lib/streamers";
 import { getLiveStreamsForStreamers } from "@/lib/youtube";
 import { parseLayoutOption } from "@/types/layout";
@@ -65,31 +67,21 @@ export default async function Home({
   return (
     <div id="top" className="min-h-screen bg-background text-foreground">
       <AppHeader />
+      <LiveHero totalMonitored={monitored.length} liveStreams={liveStreams} />
+      <NameTicker names={monitored.map((s) => s.name)} />
       <main
         id="content"
-        className="mx-auto w-full max-w-[1400px] px-3 py-4 sm:px-6 sm:py-8"
+        className="mx-auto w-full max-w-[1400px] px-3 py-6 sm:px-6 sm:py-10"
       >
         <div className="space-y-4 sm:space-y-7">
           <header className="animate-fade-in-up">
-            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border/60 pb-2.5 sm:gap-3 sm:pb-4">
-              <div className="space-y-0.5 sm:space-y-1.5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary/80">
-                  Operations
-                </p>
-                <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-3xl">
-                  Dashboard
-                </h1>
-                <p className="hidden max-w-xl text-sm text-muted-foreground sm:block">
-                  Multi-stream monitoring for channels that are live right now.
-                </p>
-              </div>
-              <div className="hidden items-center gap-2 rounded-full border border-primary/25 bg-primary/5 px-3 py-1.5 text-[11px] font-medium text-primary sm:flex">
-                <span className="relative flex h-1.5 w-1.5" aria-hidden>
-                  <span className="absolute inset-0 rounded-full bg-primary animate-dot-pulse" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                </span>
-                System online
-              </div>
+            <div className="space-y-1 border-b border-border/60 pb-3 sm:pb-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary/80">
+                Live Dashboard
+              </p>
+              <h2 className="text-2xl font-extrabold uppercase tracking-tight sm:text-3xl">
+                Who&apos;s <span className="text-primary">Live</span>
+              </h2>
             </div>
           </header>
 

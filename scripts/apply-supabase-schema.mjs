@@ -65,7 +65,7 @@ const client = new pg.Client({
 try {
   await client.connect();
   await client.query(sql);
-  console.log("OK — tables live_state & notification_log created/verified.");
+  console.log("OK — tables live_state, notification_log, monitor_admins, monitor_streamers, monitor_settings created/verified.");
 } catch (err) {
   const message = err instanceof Error ? err.message : String(err);
   console.error("Failed to apply schema:", message);

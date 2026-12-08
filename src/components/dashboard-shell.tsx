@@ -150,7 +150,8 @@ export function DashboardShell({
         </div>
 
         <div
-          className={`shrink-0 overflow-hidden transition-all duration-300 ease-out ${
+          id="roster"
+          className={`shrink-0 scroll-mt-20 overflow-hidden transition-all duration-300 ease-out ${
             sidebarHidden
               ? "m-0 max-h-0 w-full opacity-0 lg:max-h-none lg:w-0"
               : "max-h-[2000px] w-full opacity-100 lg:max-h-none lg:w-[360px]"

@@ -41,3 +41,82 @@ create policy "cron_all_notification_log"
   to anon, authenticated, service_role
   using (true)
   with check (true);
+
+-- ---------------------------------------------------------------------------
+-- Admin panel: monitor_admins, monitor_streamers, monitor_settings
+-- Reads are public (the dashboard is public); writes require an admin user.
+-- Admins are identified by email via Supabase Auth. Add yourself with:
+--   insert into monitor_admins (email) values ('you@example.com');
+-- ---------------------------------------------------------------------------
+
+create table if not exists monitor_admins (
+  email text primary key
+);
+
+-- RLS on with no policies: invisible to anon/authenticated, only monitor_is_admin() reads it.
+alter table monitor_admins enable row level security;
+
+create or replace function monitor_is_admin()
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from monitor_admins
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+
+revoke all on function monitor_is_admin() from public;
+grant execute on function monitor_is_admin() to authenticated;
+
+create table if not exists monitor_streamers (
+  channel_id text primary key,
+  name text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table monitor_streamers enable row level security;
+
+drop policy if exists "monitor_streamers_read" on monitor_streamers;
+create policy "monitor_streamers_read"
+  on monitor_streamers for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "monitor_streamers_admin_write" on monitor_streamers;
+create policy "monitor_streamers_admin_write"
+  on monitor_streamers for all
+  to authenticated
+  using (monitor_is_admin())
+  with check (monitor_is_admin());
+
+-- Single-row settings table. The Discord webhook URL is a secret and stays in
+-- the DISCORD_WEBHOOK_URL env var (this table is readable by anon).
+create table if not exists monitor_settings (
+  id int primary key default 1 check (id = 1),
+  discord_enabled boolean not null default true,
+  discord_mention_everyone boolean not null default true,
+  discord_username text not null default 'Rage Share Stream',
+  dashboard_url text not null default 'https://rage-live.vercel.app/',
+  updated_at timestamptz not null default now()
+);
+
+insert into monitor_settings (id) values (1) on conflict (id) do nothing;
+
+alter table monitor_settings enable row level security;
+
+drop policy if exists "monitor_settings_read" on monitor_settings;
+create policy "monitor_settings_read"
+  on monitor_settings for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "monitor_settings_admin_write" on monitor_settings;
+create policy "monitor_settings_admin_write"
+  on monitor_settings for all
+  to authenticated
+  using (monitor_is_admin())
+  with check (monitor_is_admin());

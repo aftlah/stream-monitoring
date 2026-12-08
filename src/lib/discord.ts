@@ -1,4 +1,8 @@
 import type { LiveStream } from "@/types/live-stream";
+import {
+  DEFAULT_DISCORD_SETTINGS,
+  type DiscordSettings,
+} from "@/types/settings";
 
 function getDiscordWebhookUrl(): string {
   const url = process.env.DISCORD_WEBHOOK_URL;
@@ -38,19 +42,23 @@ function formatFooterTime(iso?: string): string {
   return `${dayLabel} at ${time}`;
 }
 
-export async function sendLiveNotification(stream: LiveStream): Promise<void> {
+export async function sendLiveNotification(
+  stream: LiveStream,
+  settings: DiscordSettings = DEFAULT_DISCORD_SETTINGS,
+): Promise<void> {
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(
     stream.videoId,
   )}`;
-  const monitorUrl = "https://rage-live.vercel.app/";
+  const monitorUrl = settings.dashboardUrl;
   const footerTime = formatFooterTime(stream.startedAt);
+  const mention = settings.mentionEveryone ? "@everyone\n" : "";
 
   const payload = {
-    content: `@everyone\n**${stream.streamerName}** is live on YouTube!`,
+    content: `${mention}**${stream.streamerName}** is live on YouTube!`,
     allowed_mentions: {
-      parse: ["everyone"],
+      parse: settings.mentionEveryone ? ["everyone"] : [],
     },
-    username: "Rage Share Stream",
+    username: settings.username,
     avatar_url:
       "https://www.youtube.com/s/desktop/1a1db9c0/img/favicon_144x144.png",
     embeds: [

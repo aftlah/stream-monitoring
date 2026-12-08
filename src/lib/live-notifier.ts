@@ -1,4 +1,5 @@
 import { sendLiveNotification } from "@/lib/discord";
+import { getDiscordSettings } from "@/lib/settings";
 import { getMonitoredStreamers } from "@/lib/streamers";
 import {
   deleteLiveState,
@@ -28,6 +29,7 @@ export async function runLiveNotificationCheck(): Promise<LiveNotifyResult> {
   const streamers = await getMonitoredStreamers();
   const liveStreams = await getLiveStreamsForStreamersFresh(streamers);
   const previousState = await getAllLiveState();
+  const settings = await getDiscordSettings();
 
   const previousByChannel = new Map(
     previousState.map((row) => [row.channel_id, row.video_id] as const),
@@ -50,7 +52,11 @@ export async function runLiveNotificationCheck(): Promise<LiveNotifyResult> {
       continue;
     }
 
-    await sendLiveNotification(stream);
+    // When notifications are off, still record state so turning them back on
+    // does not announce streams that were already live.
+    if (settings.enabled) {
+      await sendLiveNotification(stream, settings);
+    }
     await upsertLiveState({
       channelId: stream.channelId,
       streamerName: stream.streamerName,
@@ -59,6 +65,7 @@ export async function runLiveNotificationCheck(): Promise<LiveNotifyResult> {
       thumbnailUrl: stream.thumbnailUrl,
       startedAt: stream.startedAt,
     });
+    if (!settings.enabled) continue;
     await logNotification({
       channelId: stream.channelId,
       streamerName: stream.streamerName,
