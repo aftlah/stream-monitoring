@@ -62,6 +62,18 @@ export function AppHeader() {
             >
               Roster
             </a>
+            <a
+              href="#top-live"
+              className="transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Top 10
+            </a>
+            <a
+              href="#milestone"
+              className="transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Milestone
+            </a>
           </nav>
           <div className="hidden h-5 w-px bg-border sm:block" aria-hidden />
           <div className="rounded-md border border-border/60 bg-card/40 px-2.5 py-1">

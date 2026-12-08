@@ -3,12 +3,12 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/empty-state";
-import { LayoutSwitcher } from "@/components/layout-switcher";
+import { LayoutToolbar } from "@/components/layout-toolbar";
 import { LiveGrid } from "@/components/live-grid";
 import { LiveMultiview } from "@/components/live-multiview";
 import { LiveSidebar } from "@/components/live-sidebar";
 import { StatsBar } from "@/components/stats-bar";
-import { getLayoutCapacity, type LayoutOption } from "@/types/layout";
+import { AUTO_MAX_STREAMS } from "@/types/layout";
 import type { LiveStream } from "@/types/live-stream";
 import type { Streamer } from "@/types/streamer";
 
@@ -27,37 +27,35 @@ function replaceQuery(updates: Record<string, string | null>) {
 export function DashboardShell({
   liveStreams,
   monitored,
+  avatars,
   apiError,
-  initialLayout,
   initialSidebarHidden,
   initialMultiviewEnabled,
   initialWatchIds,
 }: {
   liveStreams: LiveStream[];
   monitored: Streamer[];
+  avatars: Record<string, string>;
   apiError: string | null;
-  initialLayout: LayoutOption;
   initialSidebarHidden: boolean;
   initialMultiviewEnabled: boolean;
   initialWatchIds: string[];
 }) {
-  const [layout, setLayout] = useState<LayoutOption>(initialLayout);
   const [sidebarHidden, setSidebarHidden] = useState(initialSidebarHidden);
   const [multiviewEnabled] = useState(initialMultiviewEnabled);
   const [watchIds] = useState(initialWatchIds);
 
   const totalMonitored = monitored.length;
   const totalLive = liveStreams.length;
-  const capacity = getLayoutCapacity(layout);
 
   const selectedVideoIds = useMemo(() => {
     if (!multiviewEnabled) return [];
     const preferred =
       watchIds.length > 0
         ? watchIds
-        : liveStreams.slice(0, capacity).map((s) => s.videoId);
+        : liveStreams.slice(0, AUTO_MAX_STREAMS).map((s) => s.videoId);
     return Array.from(new Set(preferred));
-  }, [capacity, liveStreams, multiviewEnabled, watchIds]);
+  }, [liveStreams, multiviewEnabled, watchIds]);
 
   const liveByVideoId = useMemo(
     () => new Map(liveStreams.map((s) => [s.videoId, s] as const)),
@@ -80,15 +78,10 @@ export function DashboardShell({
     [liveStreams, selectedVideoIds],
   );
 
-  const onLayoutChange = useCallback((next: LayoutOption) => {
-    setLayout(next);
-    replaceQuery({ layout: next });
-  }, []);
-
   const onToggleSidebar = useCallback(() => {
     setSidebarHidden((prev) => {
       const next = !prev;
-      replaceQuery({ sb: next ? "0" : null });
+      replaceQuery({ sb: next ? "0" : "1" });
       return next;
     });
   }, []);
@@ -97,12 +90,7 @@ export function DashboardShell({
     <>
       <div id="stats" className="space-y-2.5 animate-fade-in-up delay-100 sm:space-y-4">
         <StatsBar totalMonitored={totalMonitored} totalLive={totalLive} />
-        <LayoutSwitcher
-          value={layout}
-          sidebarHidden={sidebarHidden}
-          onLayoutChange={onLayoutChange}
-          onToggleSidebar={onToggleSidebar}
-        />
+        <LayoutToolbar sidebarHidden={sidebarHidden} onToggleSidebar={onToggleSidebar} />
       </div>
 
       <div
@@ -123,7 +111,6 @@ export function DashboardShell({
               {multiviewEnabled ? (
                 <LiveMultiview
                   selectedStreams={selectedStreams}
-                  layout={layout}
                   selectedVideoIds={selectedVideoIds}
                 />
               ) : null}
@@ -142,7 +129,6 @@ export function DashboardShell({
               </div>
               <LiveGrid
                 streams={remainingLiveStreams}
-                layout={layout}
                 selectedVideoIds={selectedVideoIds}
               />
             </>
@@ -162,7 +148,12 @@ export function DashboardShell({
               sidebarHidden ? "translate-x-8 lg:translate-x-[100%]" : "translate-x-0"
             }`}
           >
-            <LiveSidebar streams={liveStreams} monitored={monitored} />
+            <LiveSidebar
+              streams={liveStreams}
+              monitored={monitored}
+              avatars={avatars}
+              multiviewCount={selectedStreams.length}
+            />
           </div>
         </div>
       </div>

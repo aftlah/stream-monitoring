@@ -1,13 +1,34 @@
 import { ArrowRight } from "lucide-react";
 
 import type { LiveStream } from "@/types/live-stream";
+import type { DashboardSettings } from "@/types/settings";
+
+function HighlightedTitle({
+  title,
+  highlight,
+}: {
+  title: string;
+  highlight: string;
+}) {
+  const index = highlight ? title.indexOf(highlight) : -1;
+  if (index === -1) return <>{title}</>;
+  return (
+    <>
+      {title.slice(0, index)}
+      <span className="text-primary">{highlight}</span>
+      {title.slice(index + highlight.length)}
+    </>
+  );
+}
 
 export function LiveHero({
   totalMonitored,
   liveStreams,
+  settings,
 }: {
   totalMonitored: number;
   liveStreams: LiveStream[];
+  settings: DashboardSettings;
 }) {
   const totalLive = liveStreams.length;
   const preview = liveStreams.slice(0, 3);
@@ -30,7 +51,10 @@ export function LiveHero({
             id="hero-title"
             className="text-4xl font-extrabold uppercase leading-none tracking-tight sm:text-6xl"
           >
-            RAGE <span className="text-primary">Live</span> Monitor
+            <HighlightedTitle
+              title={settings.heroTitle}
+              highlight={settings.heroHighlight}
+            />
           </h1>
 
           <dl className="flex items-end gap-6 sm:gap-8">
@@ -52,10 +76,11 @@ export function LiveHero({
             </div>
           </dl>
 
-          <p className="max-w-lg text-sm text-muted-foreground sm:text-base">
-            Pusat pemantauan live streaming. Lihat siapa yang sedang on air dan
-            tonton beberapa stream sekaligus.
-          </p>
+          {settings.heroDescription ? (
+            <p className="max-w-lg text-sm text-muted-foreground sm:text-base">
+              {settings.heroDescription}
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap gap-3">
             <a

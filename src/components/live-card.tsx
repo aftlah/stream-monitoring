@@ -1,15 +1,13 @@
 import Image from "next/image";
 import { ExternalLink, MonitorUp } from "lucide-react";
 
-import type { LayoutOption } from "@/types/layout";
 import type { LiveStream } from "@/types/live-stream";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 
-function buildDashboardHref(layout: LayoutOption, watchIds: string[]) {
+function buildDashboardHref(watchIds: string[]) {
   const params = new URLSearchParams();
-  params.set("layout", layout);
   if (watchIds.length === 0) {
     params.set("mv", "0");
   } else {
@@ -22,12 +20,10 @@ function buildDashboardHref(layout: LayoutOption, watchIds: string[]) {
 
 export function LiveCard({
   stream,
-  layout,
   selectedVideoIds,
   index = 0,
 }: {
   stream: LiveStream;
-  layout: LayoutOption;
   selectedVideoIds: string[];
   index?: number;
 }) {
@@ -39,7 +35,7 @@ export function LiveCard({
   const nextSelected = isSelected
     ? selectedVideoIds.filter((id) => id !== stream.videoId)
     : Array.from(new Set([...selectedVideoIds, stream.videoId]));
-  const multiviewHref = buildDashboardHref(layout, nextSelected);
+  const multiviewHref = buildDashboardHref(nextSelected);
 
   // Stagger delay for entrance animation
   const delayClass = index < 8 ? `delay-${(index + 1) * 100}` : "";

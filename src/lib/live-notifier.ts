@@ -27,6 +27,9 @@ function shouldNotify(
 
 export async function runLiveNotificationCheck(): Promise<LiveNotifyResult> {
   const streamers = await getMonitoredStreamers();
+  if (streamers.length === 0) {
+    return { checked: 0, liveNow: 0, notified: [], ended: [] };
+  }
   const liveStreams = await getLiveStreamsForStreamersFresh(streamers);
   const previousState = await getAllLiveState();
   const settings = await getDiscordSettings();

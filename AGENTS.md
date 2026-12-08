@@ -47,13 +47,13 @@ Keep the project lightweight.
 
 ### Data Source
 
-Use:
+Use the Supabase table:
 
-`/data/streamers.json`
+`monitor_streamers`
 
-as the single source of truth for monitored channels.
+as the single source of truth for monitored channels. Channels are managed from `/admin`.
 
-Do NOT introduce a database unless explicitly requested.
+Supabase is the only approved database. Do NOT introduce a second database.
 
 Do NOT create:
 

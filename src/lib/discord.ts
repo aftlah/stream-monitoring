@@ -42,21 +42,43 @@ function formatFooterTime(iso?: string): string {
   return `${dayLabel} at ${time}`;
 }
 
+/** Replaces {streamer} and {title}; unknown placeholders are left untouched. */
+export function renderTemplate(
+  template: string,
+  vars: { streamer: string; title: string },
+): string {
+  return template
+    .replaceAll("{streamer}", vars.streamer)
+    .replaceAll("{title}", vars.title);
+}
+
+function parseEmbedColor(hex: string): number {
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? parseInt(hex.slice(1), 16) : 0xff0000;
+}
+
+/**
+ * Sends the live notification. With `test: true` the message is marked as a
+ * test and never mentions @everyone, so the admin can preview safely.
+ */
 export async function sendLiveNotification(
   stream: LiveStream,
   settings: DiscordSettings = DEFAULT_DISCORD_SETTINGS,
+  options: { test?: boolean } = {},
 ): Promise<void> {
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(
     stream.videoId,
   )}`;
   const monitorUrl = settings.dashboardUrl;
   const footerTime = formatFooterTime(stream.startedAt);
-  const mention = settings.mentionEveryone ? "@everyone\n" : "";
+  const mentionEveryone = settings.mentionEveryone && !options.test;
+  const mention = mentionEveryone ? "@everyone\n" : "";
+  const testPrefix = options.test ? "**[TEST]** " : "";
+  const vars = { streamer: stream.streamerName, title: stream.title };
 
   const payload = {
-    content: `${mention}**${stream.streamerName}** is live on YouTube!`,
+    content: `${mention}${testPrefix}${renderTemplate(settings.message, vars)}`,
     allowed_mentions: {
-      parse: settings.mentionEveryone ? ["everyone"] : [],
+      parse: mentionEveryone ? ["everyone"] : [],
     },
     username: settings.username,
     avatar_url:
@@ -69,15 +91,14 @@ export async function sendLiveNotification(
         },
         title: stream.title,
         url: watchUrl,
-        color: 0xff0000,
+        color: parseEmbedColor(settings.embedColor),
         image: {
           url: stream.thumbnailUrl,
         },
         footer: {
-          text: [
-            footerTime,
-            "\nKlik tombol di bawah untuk nonton stream, atau buka dashboard untuk lihat semua streamer RAGE yang sedang live.",
-          ].join("\n"),
+          text: [footerTime, "", renderTemplate(settings.footer, vars)].join(
+            "\n",
+          ),
         },
       },
     ],

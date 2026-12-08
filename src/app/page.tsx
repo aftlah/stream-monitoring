@@ -3,11 +3,24 @@ import { AppFooter } from "@/components/app-footer";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { EmptyState } from "@/components/empty-state";
 import { LiveHero } from "@/components/live-hero";
+import { MilestoneSection } from "@/components/milestone-section";
 import { NameTicker } from "@/components/name-ticker";
+import { TopLiveSection } from "@/components/top-live-section";
+import { getAppSettings } from "@/lib/settings";
 import { getMonitoredStreamers } from "@/lib/streamers";
-import { getLiveStreamsForStreamers } from "@/lib/youtube";
-import { parseLayoutOption } from "@/types/layout";
+import {
+  buildMilestones,
+  buildTopLive,
+  formatMonthLabel,
+  getJakartaMonthStart,
+} from "@/lib/stats";
+import {
+  getChannelInfo,
+  getLiveCountsSince,
+  getLiveStreamsForStreamers,
+} from "@/lib/youtube";
 import type { LiveStream } from "@/types/live-stream";
+import type { Streamer } from "@/types/streamer";
 
 export const revalidate = 60;
 
@@ -17,14 +30,13 @@ export default async function Home({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
-  const layout = parseLayoutOption(
-    typeof resolvedSearchParams?.layout === "string"
-      ? resolvedSearchParams.layout
-      : undefined,
-  );
+  const settings = await getAppSettings();
 
   const multiviewEnabled = resolvedSearchParams?.mv !== "0";
-  const sidebarHidden = resolvedSearchParams?.sb === "0";
+  // An explicit ?sb= (set by the toggle button) wins over the admin default.
+  const sbParam = resolvedSearchParams?.sb;
+  const sidebarHidden =
+    sbParam === "0" ? true : sbParam === "1" ? false : !settings.dashboard.showRoster;
 
   const watchParam = resolvedSearchParams?.watch;
   const requestedWatchIds = Array.isArray(watchParam)
@@ -33,9 +45,15 @@ export default async function Home({
       ? [watchParam]
       : [];
 
-  const monitored = await getMonitoredStreamers();
+  let monitored: Streamer[] = [];
+  let loadError: string | null = null;
+  try {
+    monitored = await getMonitoredStreamers();
+  } catch (err) {
+    loadError = err instanceof Error ? err.message : "Unknown database error.";
+  }
 
-  if (monitored.length === 0) {
+  if (loadError || monitored.length === 0) {
     return (
       <div id="top" className="min-h-screen bg-background text-foreground">
         <AppHeader />
@@ -45,14 +63,33 @@ export default async function Home({
         >
           <div className="space-y-6">
             <EmptyState
-              title="No monitored channels configured"
-              description="Add channel entries to /data/streamers.json (name + channelId) to start monitoring."
+              title={
+                loadError
+                  ? "Unable to load monitored channels"
+                  : "No monitored channels configured"
+              }
+              description={
+                loadError ??
+                "Add channels from the /admin panel to start monitoring."
+              }
             />
           </div>
         </main>
         <AppFooter />
       </div>
     );
+  }
+
+  const channelIds = monitored.map((s) => s.channelId);
+  const [channelInfo, monthlyLiveCounts] = await Promise.all([
+    getChannelInfo(channelIds),
+    getLiveCountsSince(channelIds, getJakartaMonthStart()),
+  ]);
+  const avatars: Record<string, string> = {};
+  const subscribers: Record<string, number | undefined> = {};
+  for (const [id, info] of Object.entries(channelInfo)) {
+    if (info.avatarUrl) avatars[id] = info.avatarUrl;
+    subscribers[id] = info.subscribers;
   }
 
   let liveStreams: LiveStream[] = [];
@@ -64,10 +101,21 @@ export default async function Home({
     apiError = err instanceof Error ? err.message : "Unknown YouTube API error.";
   }
 
+  const topLive = buildTopLive(
+    monitored,
+    monthlyLiveCounts,
+    new Set(liveStreams.map((s) => s.channelId)),
+  );
+  const milestones = buildMilestones(monitored, subscribers);
+
   return (
     <div id="top" className="min-h-screen bg-background text-foreground">
       <AppHeader />
-      <LiveHero totalMonitored={monitored.length} liveStreams={liveStreams} />
+      <LiveHero
+        totalMonitored={monitored.length}
+        liveStreams={liveStreams}
+        settings={settings.dashboard}
+      />
       <NameTicker names={monitored.map((s) => s.name)} />
       <main
         id="content"
@@ -88,12 +136,19 @@ export default async function Home({
           <DashboardShell
             liveStreams={liveStreams}
             monitored={monitored}
+            avatars={avatars}
             apiError={apiError}
-            initialLayout={layout}
             initialSidebarHidden={sidebarHidden}
             initialMultiviewEnabled={multiviewEnabled}
             initialWatchIds={requestedWatchIds}
           />
+
+          <TopLiveSection
+            entries={topLive}
+            avatars={avatars}
+            monthLabel={formatMonthLabel()}
+          />
+          <MilestoneSection entries={milestones} avatars={avatars} />
         </div>
       </main>
       <AppFooter />

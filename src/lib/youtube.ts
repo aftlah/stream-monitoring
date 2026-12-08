@@ -274,3 +274,134 @@ async function queryLiveStreamsForStreamers(
   }
   return liveStreams;
 }
+
+const STATS_REVALIDATE_SECONDS = 60 * 60;
+
+export type ChannelInfo = {
+  avatarUrl?: string;
+  /** Undefined when the channel hides its subscriber count. */
+  subscribers?: number;
+};
+
+type YoutubeChannelsResponse = {
+  items?: {
+    id: string;
+    snippet?: { thumbnails?: { default?: { url: string } } };
+    statistics?: { subscriberCount?: string; hiddenSubscriberCount?: boolean };
+  }[];
+};
+
+/**
+ * Avatar and subscriber count per channelId. Purely cosmetic/informational, so
+ * failures resolve to an empty map instead of breaking the page.
+ */
+export const getChannelInfo = cache(
+  async (channelIds: string[]): Promise<Record<string, ChannelInfo>> => {
+    const info: Record<string, ChannelInfo> = {};
+    try {
+      const apiKey = getYoutubeApiKey();
+      for (const ids of chunk(channelIds, 50)) {
+        const url = new URL(`${YOUTUBE_BASE_URL}/channels`);
+        url.searchParams.set("part", "snippet,statistics");
+        url.searchParams.set("id", ids.join(","));
+        url.searchParams.set("maxResults", "50");
+        url.searchParams.set("key", apiKey);
+
+        const res = await fetch(url.toString(), {
+          next: { revalidate: STATS_REVALIDATE_SECONDS },
+        });
+        if (!res.ok) continue;
+        const json = (await res.json()) as YoutubeChannelsResponse;
+        for (const item of json.items ?? []) {
+          const hidden = item.statistics?.hiddenSubscriberCount === true;
+          const subs = Number(item.statistics?.subscriberCount);
+          info[item.id] = {
+            avatarUrl: item.snippet?.thumbnails?.default?.url,
+            subscribers: hidden || !Number.isFinite(subs) ? undefined : subs,
+          };
+        }
+      }
+    } catch (err) {
+      console.error(
+        "Channel info fetch failed:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+    return info;
+  },
+);
+
+type YoutubeLiveDetailsResponse = {
+  items?: {
+    id: string;
+    liveStreamingDetails?: { actualStartTime?: string };
+  }[];
+};
+
+async function getRssVideoIds(channelId: string): Promise<string[]> {
+  try {
+    const url = new URL("https://www.youtube.com/feeds/videos.xml");
+    url.searchParams.set("channel_id", channelId);
+    const res = await fetch(url.toString(), {
+      headers: { Accept: "application/atom+xml,application/xml,text/xml,*/*" },
+      next: { revalidate: STATS_REVALIDATE_SECONDS },
+    });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    if (xml.includes("<html")) return [];
+    return parseVideoIdsFromRss(xml);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * How many livestreams each channel started since `sinceIso`, counted from its
+ * latest uploads (the RSS feed lists ~15). Resolves to {} on failure.
+ */
+export const getLiveCountsSince = cache(
+  async (
+    channelIds: string[],
+    sinceIso: string,
+  ): Promise<Record<string, number>> => {
+    const counts: Record<string, number> = {};
+    try {
+      const apiKey = getYoutubeApiKey();
+      const since = new Date(sinceIso).getTime();
+
+      const perChannel = await mapWithConcurrency(channelIds, 5, async (id) => ({
+        channelId: id,
+        videoIds: await getRssVideoIds(id),
+      }));
+      const channelByVideo = new Map<string, string>();
+      for (const { channelId, videoIds } of perChannel) {
+        for (const videoId of videoIds) channelByVideo.set(videoId, channelId);
+      }
+
+      for (const ids of chunk(Array.from(channelByVideo.keys()), 50)) {
+        const url = new URL(`${YOUTUBE_BASE_URL}/videos`);
+        url.searchParams.set("part", "liveStreamingDetails");
+        url.searchParams.set("id", ids.join(","));
+        url.searchParams.set("key", apiKey);
+
+        const res = await fetch(url.toString(), {
+          next: { revalidate: STATS_REVALIDATE_SECONDS },
+        });
+        if (!res.ok) continue;
+        const json = (await res.json()) as YoutubeLiveDetailsResponse;
+        for (const item of json.items ?? []) {
+          const startedAt = item.liveStreamingDetails?.actualStartTime;
+          if (!startedAt || new Date(startedAt).getTime() < since) continue;
+          const channelId = channelByVideo.get(item.id);
+          if (channelId) counts[channelId] = (counts[channelId] ?? 0) + 1;
+        }
+      }
+    } catch (err) {
+      console.error(
+        "Monthly live count failed:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+    return counts;
+  },
+);

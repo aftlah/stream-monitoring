@@ -1,138 +1,185 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
-import { Crosshair, ListVideo } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import type { LiveStream } from "@/types/live-stream";
 import type { Streamer } from "@/types/streamer";
+import { ChannelAvatar } from "@/components/channel-avatar";
 import { SearchStreamer } from "@/components/search-streamer";
-import { Badge, LiveDot } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LiveDot } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
-function normalize(s: string) {
-  return s.toLowerCase().trim();
+type RosterTab = "live" | "offline";
+
+type RosterEntry = {
+  channelId: string;
+  name: string;
+  isLive: boolean;
+};
+
+function RosterRow({
+  entry,
+  avatarUrl,
+}: {
+  entry: RosterEntry;
+  avatarUrl?: string;
+}) {
+  const content = (
+    <>
+      <ChannelAvatar name={entry.name} url={avatarUrl} />
+      <div className="min-w-0">
+        <div className="truncate text-sm font-semibold text-foreground">
+          {entry.name}
+        </div>
+        {entry.isLive ? (
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-danger">
+            <LiveDot className="h-1.5 w-1.5" />
+            Live
+          </div>
+        ) : (
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+            Offline
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  const rowClass = "flex items-center gap-3 px-3 py-2.5";
+
+  if (entry.isLive) {
+    return (
+      <a
+        href={`#stream-${entry.channelId}`}
+        target="_self"
+        aria-label={`Lihat stream ${entry.name}`}
+        className={cn(
+          rowClass,
+          "transition-colors hover:bg-primary/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+        )}
+      >
+        {content}
+      </a>
+    );
+  }
+  return <div className={cn(rowClass, "opacity-80")}>{content}</div>;
 }
 
 export function LiveSidebar({
   streams,
   monitored,
+  avatars,
+  multiviewCount,
 }: {
   streams: LiveStream[];
   monitored: Streamer[];
+  avatars: Record<string, string>;
+  multiviewCount: number;
 }) {
   const [query, setQuery] = useState("");
 
-  const liveByChannelId = useMemo(() => {
-    return new Set(streams.map((s) => s.channelId));
-  }, [streams]);
+  const entries = useMemo<RosterEntry[]>(() => {
+    const liveIds = new Set(streams.map((s) => s.channelId));
+    return monitored.map((s) => ({
+      channelId: s.channelId,
+      name: s.name,
+      isLive: liveIds.has(s.channelId),
+    }));
+  }, [monitored, streams]);
 
-  const filteredMonitored = useMemo(() => {
-    const q = normalize(query);
-    const candidates = monitored.map((s) => {
-      const isLive = liveByChannelId.has(s.channelId);
-      return {
-        key: `yt:${s.channelId}`,
-        name: s.name,
-        channelId: s.channelId,
-        isLive,
-      };
-    });
+  const liveCount = useMemo(
+    () => entries.filter((e) => e.isLive).length,
+    [entries],
+  );
+  const offlineCount = entries.length - liveCount;
 
-    if (q.length === 0) return candidates;
-    return candidates.filter((s) => s.name.toLowerCase().includes(q));
-  }, [liveByChannelId, monitored, query]);
+  const [tab, setTab] = useState<RosterTab>(liveCount > 0 ? "live" : "offline");
 
-  const totalLiveInSidebar = useMemo(() => {
-    return filteredMonitored.reduce((acc, s) => acc + (s.isLive ? 1 : 0), 0);
-  }, [filteredMonitored]);
+  const visible = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    return entries.filter(
+      (e) =>
+        e.isLive === (tab === "live") &&
+        (q.length === 0 || e.name.toLowerCase().includes(q)),
+    );
+  }, [entries, query, tab]);
+
+  const tabs: { id: RosterTab; label: string; count: number }[] = [
+    { id: "live", label: "Live", count: liveCount },
+    { id: "offline", label: "Offline", count: offlineCount },
+  ];
 
   return (
     <aside
       aria-labelledby="sidebar-title"
-      className="space-y-3 lg:sticky lg:top-4 animate-fade-in-up"
+      className="animate-fade-in-up border border-border bg-card lg:sticky lg:top-4"
     >
-      <h2 id="sidebar-title" className="sr-only">
-        Sidebar
-      </h2>
+      <div className="space-y-3 p-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2
+            id="sidebar-title"
+            className="text-xl font-extrabold uppercase tracking-tight"
+          >
+            Roster
+          </h2>
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+            {entries.length} anggota
+          </span>
+        </div>
 
-      <Card className="relative shrink-0 overflow-hidden">
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent"
-          aria-hidden
-        />
-        <CardHeader className="space-y-3">
-          <CardTitle className="flex items-center gap-2 text-primary">
-            <Crosshair className="h-4 w-4" aria-hidden />
-            Target Search
-          </CardTitle>
-          <SearchStreamer value={query} onChange={setQuery} />
-        </CardHeader>
-      </Card>
+          role="tablist"
+          aria-label="Filter roster"
+          className="grid grid-cols-2 border border-border"
+        >
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                tab === t.id
+                  ? "bg-primary text-background"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label} ({t.count})
+            </button>
+          ))}
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <ListVideo className="h-4 w-4 text-primary" aria-hidden />
-              Streamer List
-            </span>
-            <div className="flex items-center gap-2">
-              <Badge variant="default">{monitored.length}</Badge>
-              <Badge variant="live" className="flex items-center gap-1.5">
-                <LiveDot />
-                {totalLiveInSidebar}
-              </Badge>
-            </div>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="scroll-fade max-h-[70vh] space-y-0.5 overflow-auto lg:max-h-[calc(100vh-14rem)]">
-          {filteredMonitored.length === 0 ? (
-            <div className="py-4 text-center text-sm text-muted-foreground">
-              No matches for {query.length > 0 ? `\u201c${query}\u201d` : "your filter"}.
-            </div>
-          ) : (
-            filteredMonitored.map((s) => (
-              <Fragment key={s.key}>
-                <div
-                  className={`group flex items-center justify-between gap-2 rounded-md px-2 py-2 text-sm transition-all duration-200 ${
-                    s.isLive
-                      ? "border-l-[3px] border-l-primary/70 bg-primary/[0.03] text-foreground hover:bg-primary/[0.06]"
-                      : "border-l-[3px] border-l-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className={`truncate font-medium ${s.isLive ? "text-foreground" : ""}`}>
-                      {s.name}
-                    </div>
-                  </div>
+        <SearchStreamer value={query} onChange={setQuery} />
+      </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    {s.isLive ? (
-                      <Badge variant="live" className="flex items-center gap-1">
-                        <LiveDot className="h-1.5 w-1.5" />
-                        LIVE
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">OFFLINE</Badge>
-                    )}
+      <div
+        role="tabpanel"
+        className="scroll-fade max-h-[60vh] overflow-y-auto border-t border-border lg:max-h-[calc(100vh-18rem)]"
+      >
+        {visible.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            {query.length > 0
+              ? `Tidak ada hasil untuk “${query}”.`
+              : tab === "live"
+                ? "Belum ada yang live."
+                : "Semua anggota sedang live."}
+          </p>
+        ) : (
+          <ul>
+            {visible.map((entry) => (
+              <li key={entry.channelId}>
+                <RosterRow entry={entry} avatarUrl={avatars[entry.channelId]} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-                    {s.isLive ? (
-                      <a
-                        href={`#stream-${s.channelId}`}
-                        target="_self"
-                        className="rounded-md border border-transparent px-2 py-1 text-xs font-medium text-foreground transition-all duration-200 hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        aria-label={`Jump to ${s.name}`}
-                      >
-                        View
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              </Fragment>
-            ))
-          )}
-        </CardContent>
-      </Card>
+      <div className="border-t border-border px-3 py-2.5 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+        {multiviewCount} stream di multiview
+      </div>
     </aside>
   );
 }

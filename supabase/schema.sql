@@ -120,3 +120,15 @@ create policy "monitor_settings_admin_write"
   to authenticated
   using (monitor_is_admin())
   with check (monitor_is_admin());
+
+-- ---------------------------------------------------------------------------
+-- Admin panel: message template + dashboard display settings
+-- ---------------------------------------------------------------------------
+alter table monitor_settings
+  add column if not exists discord_message text not null default '**{streamer}** is live on YouTube!',
+  add column if not exists discord_embed_color text not null default '#FF0000',
+  add column if not exists discord_footer text not null default 'Klik tombol di bawah untuk nonton stream, atau buka dashboard untuk lihat semua streamer RAGE yang sedang live.',
+  add column if not exists hero_title text not null default 'RAGE Live Monitor',
+  add column if not exists hero_highlight text not null default 'Live',
+  add column if not exists hero_description text not null default 'Pusat pemantauan live streaming. Lihat siapa yang sedang on air dan tonton beberapa stream sekaligus.',
+  add column if not exists show_roster boolean not null default true;
